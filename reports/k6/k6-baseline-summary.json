@@ -1,0 +1,182 @@
+{
+    "metrics": {
+        "vus_max": {
+            "value": 10,
+            "min": 10,
+            "max": 10
+        },
+        "data_received": {
+            "count": 22375962,
+            "rate": 1103388.3765431067
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 750,
+            "thresholds": {
+                "rate<0.05": false
+            },
+            "value": 0
+        },
+        "iteration_duration": {
+            "avg": 761.0500460000003,
+            "min": 620.8673,
+            "med": 708.0623,
+            "max": 2005.6734,
+            "p(90)": 997.58489,
+            "p(95)": 1066.4847249999998
+        },
+        "http_req_receiving": {
+            "p(90)": 42.646420000000056,
+            "p(95)": 66.76824499999994,
+            "avg": 14.15122853333332,
+            "min": 0,
+            "med": 3.2175000000000002,
+            "max": 522.2204
+        },
+        "iterations": {
+            "count": 150,
+            "rate": 7.396699032714929
+        },
+        "http_req_blocked": {
+            "max": 589.3978,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 3.745881466666666,
+            "min": 0,
+            "med": 0
+        },
+        "http_req_sending": {
+            "med": 0,
+            "max": 1.2426,
+            "p(90)": 0.5656,
+            "p(95)": 0.653805,
+            "avg": 0.17555706666666668,
+            "min": 0
+        },
+        "http_req_tls_handshaking": {
+            "p(95)": 0,
+            "avg": 2.0732613333333325,
+            "min": 0,
+            "med": 0,
+            "max": 427.5001,
+            "p(90)": 0
+        },
+        "http_req_waiting": {
+            "avg": 68.58172600000009,
+            "min": 25.619,
+            "med": 50.4916,
+            "max": 391.582,
+            "p(90)": 104.8069,
+            "p(95)": 219.0623
+        },
+        "group_duration": {
+            "max": 825.6886,
+            "p(90)": 248.06049000000002,
+            "p(95)": 325.540745,
+            "avg": 130.2494543333333,
+            "min": 36.8933,
+            "med": 103.27575
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 10
+        },
+        "http_req_duration": {
+            "p(90)": 120.76572000000002,
+            "p(95)": 239.31651999999985,
+            "avg": 82.9085116,
+            "min": 25.619,
+            "med": 62.2641,
+            "max": 587.1987
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 82.9085116,
+            "min": 25.619,
+            "med": 62.2641,
+            "max": 587.1987,
+            "p(90)": 120.76572000000002,
+            "p(95)": 239.31651999999985
+        },
+        "http_req_connecting": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 1.3250113333333335,
+            "min": 0,
+            "med": 0,
+            "max": 179.8242
+        },
+        "http_reqs": {
+            "count": 750,
+            "rate": 36.983495163574645
+        },
+        "checks": {
+            "passes": 750,
+            "fails": 0,
+            "value": 1
+        },
+        "data_sent": {
+            "count": 165419,
+            "rate": 8157.030381951139
+        }
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "Web Login & Assets (Baseline)": {
+                "checks": {
+                    "login.html 200": {
+                        "path": "::Web Login & Assets (Baseline)::login.html 200",
+                        "id": "a7de387f8721aba97b44b80e799de161",
+                        "passes": 150,
+                        "fails": 0,
+                        "name": "login.html 200"
+                    },
+                    "style.css 200": {
+                        "name": "style.css 200",
+                        "path": "::Web Login & Assets (Baseline)::style.css 200",
+                        "id": "6d9cdffb38c9c4241f8a6901dcf97ca3",
+                        "passes": 150,
+                        "fails": 0
+                    },
+                    "auth.js 200": {
+                        "name": "auth.js 200",
+                        "path": "::Web Login & Assets (Baseline)::auth.js 200",
+                        "id": "c6494cb076a2aa62ab02cb54dc6251b2",
+                        "passes": 150,
+                        "fails": 0
+                    }
+                },
+                "name": "Web Login & Assets (Baseline)",
+                "path": "::Web Login & Assets (Baseline)",
+                "id": "1e8189840570d7d8cff2834e33b69cc9",
+                "groups": {}
+            },
+            "Firebase Polling (Baseline Unbounded)": {
+                "checks": {
+                    "logs.json 200": {
+                        "fails": 0,
+                        "name": "logs.json 200",
+                        "path": "::Firebase Polling (Baseline Unbounded)::logs.json 200",
+                        "id": "8e0ff6bdc7f90af3193d40123d7e5721",
+                        "passes": 150
+                    },
+                    "device/status.json 200": {
+                        "path": "::Firebase Polling (Baseline Unbounded)::device/status.json 200",
+                        "id": "d139025fd7ea289e7aa786d55e4c0768",
+                        "passes": 150,
+                        "fails": 0,
+                        "name": "device/status.json 200"
+                    }
+                },
+                "name": "Firebase Polling (Baseline Unbounded)",
+                "path": "::Firebase Polling (Baseline Unbounded)",
+                "id": "d515eced69eadffbcf52fb4e351a5fa1",
+                "groups": {}
+            }
+        },
+        "checks": {}
+    }
+}
