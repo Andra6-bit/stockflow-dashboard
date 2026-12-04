@@ -5,6 +5,7 @@ window.STOCKFLOW_CONFIG = {
   // Kosongkan untuk database prototipe dengan rules read terbuka.
   // Untuk deployment aman, gunakan token Firebase Auth yang diperoleh melalui login.
   authToken: "",
-  pollIntervalMs: 3000,
+  pollIntervalMs: 5000,
+  logLimit: 50,
   demoMode: false
 };

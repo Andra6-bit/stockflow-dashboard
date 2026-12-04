@@ -29,7 +29,7 @@
   /* Tipografi */
   --ink-heading: #2E231C;
   --ink-body: #635347;
-  --ink-muted: #877568;
+  --ink-muted: #6C5C50;
 
   /* Aksen Utama & Sekunder */
   --accent-cta: #9E5834;
@@ -72,7 +72,7 @@
 
   --ink-heading: #F5EFE6;
   --ink-body: #C4B4A5;
-  --ink-muted: #9A897B;
+  --ink-muted: #A89789;
 
   --accent-cta: #D97736;
   --accent-cta-hover: #C56728;
@@ -1680,6 +1680,7 @@ body[data-mode="live"] [data-section="simulator"] {
   color: #F7F1EA;
 }
 
+.role-info-inset h3,
 .role-info-inset h4 {
   font-size: 14px;
   margin: 0;
