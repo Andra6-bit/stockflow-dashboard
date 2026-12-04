@@ -31,6 +31,7 @@
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
 #include <WiFiClientSecureBearSSL.h>
+#include <WiFiManager.h> // Library: WiFiManager by tzapu (Auto Captive Portal)
 #include <SPI.h>
 #include <MFRC522.h>
 #include <HX711.h>
@@ -584,6 +585,19 @@ void handleSerial() {
       sendDeviceStatus();
       break;
 
+    case 'x':
+    case 'X':
+      Serial.println("\n>>> [WIFI RESET] Mereset pengaturan WiFi tersimpan...");
+      {
+        WiFiManager wm;
+        wm.resetSettings();
+      }
+      Serial.println(">>> Pengaturan WiFi berhasil dihapus!");
+      Serial.println(">>> Me-restart ESP8266 ke mode Hotspot: StockFlow-Setup...");
+      delay(1000);
+      ESP.restart();
+      break;
+
     default:
       Serial.println("---------------------------------------------");
       Serial.println("DAFTAR PERINTAH SERIAL MONITOR:");
@@ -598,6 +612,7 @@ void handleSerial() {
       Serial.println(" [t] Tare / Reset Timbangan ke 0.0 gram");
       Serial.println(" [c<gram>] Kalibrasi (contoh: c200)");
       Serial.println(" [s] Tampilkan Scale Factor saat ini");
+      Serial.println(" [x] Reset WiFi tersimpan (Buka Hotspot Setup HP)");
       Serial.println("---------------------------------------------");
       break;
   }
@@ -608,33 +623,50 @@ void handleSerial() {
 // =====================================
 
 void connectWiFi() {
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFiManager wm;
+  // Waktu tunggu portal konfigurasi (3 menit). Jika tidak ada interaksi HP, ESP akan restart untuk mencoba lagi.
+  wm.setConfigPortalTimeout(180);
 
-  Serial.print("[WiFi] Menghubungkan ke ");
-  Serial.print(WIFI_SSID);
+  Serial.println("\n=============================================");
+  Serial.println("[WiFi] Memeriksa koneksi WiFi...");
+  Serial.println("[WiFi] Jika WiFi baru/belum terhubung, hubungkan HP ke Hotspot:");
+  Serial.println("       >>> Nama SSID : StockFlow-Setup");
+  Serial.println("       >>> Password  : (Tanpa Password / Langsung Masuk)");
+  Serial.println("       >>> Buka browser ke IP : 192.168.4.1 (atau pop-up otomatis)");
+  Serial.println("=============================================");
 
-  unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) {
-    delay(300);
+  // autoConnect akan otomatis menghubungkan ke WiFi yang tersimpan sebelumnya di memori flash ESP.
+  // Jika WiFi tidak ditemukan atau baru pertama kali, ESP akan membuka hotspot "StockFlow-Setup".
+  bool connected = wm.autoConnect("StockFlow-Setup");
+
+  if (!connected) {
+    Serial.println("\n[WiFi] Waktu setup habis atau gagal terhubung. Me-restart ESP...");
+    delay(2000);
+    ESP.restart();
+    return;
+  }
+
+  Serial.println("\n[WiFi] TERHUBUNG KE INTERNET!");
+  Serial.print("[WiFi] SSID Aktif : ");
+  Serial.println(WiFi.SSID());
+  Serial.print("[WiFi] IP Address : ");
+  Serial.println(WiFi.localIP());
+
+  // Indikator Fisik: Ayunan sapaan servo SG90 menandakan perangkat resmi online!
+  if (servoOK) {
+    sorterServo.write(115);
+    delay(250);
+    sorterServo.write(SERVO_STANDBY);
+  }
+
+  // Sinkronisasi Waktu NTP
+  configTime(0, 0, "pool.ntp.org", "time.google.com");
+  Serial.print("[NTP] Sinkronisasi waktu...");
+  for (int i = 0; i < 15 && time(nullptr) < 1700000000; i++) {
+    delay(350);
     Serial.print(".");
   }
-  Serial.println();
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("[WiFi] TERHUBUNG! IP: ");
-    Serial.println(WiFi.localIP());
-
-    configTime(0, 0, "pool.ntp.org", "time.google.com");
-    Serial.print("[NTP] Sinkronisasi waktu...");
-    for (int i = 0; i < 15 && time(nullptr) < 1700000000; i++) {
-      delay(400);
-      Serial.print(".");
-    }
-    Serial.println(" Selesai.");
-  } else {
-    Serial.println("[WiFi] GAGAL TERHUBUNG! Periksa SSID & Password.");
-  }
+  Serial.println(" Selesai.");
 }
 
 // =====================================
@@ -716,8 +748,8 @@ void loop() {
   static unsigned long lastReconnect = 0;
   if (WiFi.status() != WL_CONNECTED && millis() - lastReconnect > 15000) {
     lastReconnect = millis();
-    WiFi.disconnect();
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    Serial.println("[WiFi] Koneksi terputus, mencoba menyambung kembali...");
+    WiFi.reconnect();
   }
 
   // B. Proses Perintah dari Serial Monitor
