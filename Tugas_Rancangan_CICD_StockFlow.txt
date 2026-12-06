@@ -1,0 +1,190 @@
+================================================================================
+TUGAS: RANCANGAN ALUR CI/CD SEDERHANA DAN PRAKTIK FINOPS
+================================================================================
+
+Nama Aplikasi : StockFlow (IoT Smart Conveyor & Monitoring Dashboard)
+Format        : Dokumen Teks (.txt)
+
+--------------------------------------------------------------------------------
+1. DESKRIPSI APLIKASI YANG DIPILIH
+--------------------------------------------------------------------------------
+Aplikasi yang dipilih pada rancangan ini adalah StockFlow, sebuah proyek
+kuliah berbasis Internet of Things (IoT) yang berfungsi sebagai sistem sortir
+dan penimbangan barang otomatis pada konveyor pintar.
+
+Secara arsitektur, StockFlow terdiri dari dua komponen utama:
+1. Web Dashboard (Frontend):
+   Dibangun menggunakan HTML5, CSS3, dan Vanilla JavaScript (index.html,
+   login.html, app.js, auth.js, config.js, style.css). Dashboard ini
+   berfungsi untuk memantau telemetri perangkat secara real-time, mengendalikan
+   motor konveyor (RUN/STOP/PWM), melakukan kalibrasi timbangan digital,
+   mengelola klasifikasi jalur berbasis K-Nearest Neighbors (KNN), serta
+   menyediakan "Mode Simulasi" untuk pengujian tanpa perangkat keras.
+
+2. Firmware Perangkat IoT (Hardware):
+   Berjalan pada mikrokontroler NodeMCU ESP8266 (StockFlow_Firebase_Test.ino)
+   yang terhubung dengan sensor RFID RC522, Load Cell HX711, Servo SG90
+   (diverter jalur), dan driver motor MX1508.
+
+Kedua komponen tersebut berkomunikasi secara asinkron melalui layanan cloud
+Firebase Realtime Database (node /logs, /device/status, dan /device/control).
+
+
+--------------------------------------------------------------------------------
+2. GAMBARAN ALUR CI/CD SEDERHANA (CODE -> BUILD -> TEST -> DEPLOY -> MONITOR)
+--------------------------------------------------------------------------------
+Alur Continuous Integration dan Continuous Deployment (CI/CD) dirancang agar
+setiap perubahan kode pada Web Dashboard maupun Firmware ESP8266 dapat
+diverifikasi secara otomatis sebelum masuk ke lingkungan produksi.
+
+Diagram Alur CI/CD StockFlow:
+
+  +----------+     +-----------+     +----------+     +-----------+     +-----------+
+  |   CODE   | --> |   BUILD   | --> |   TEST   | --> |  DEPLOY   | --> |  MONITOR  |
+  +----------+     +-----------+     +----------+     +-----------+     +-----------+
+  | - VS Code|     | - GitHub  |     | - ESLint |     | - Firebase|     | - Firebase|
+  | - Arduino|     |   Actions |     | - Jest   |     |   Hosting |     |   Console |
+  |   IDE    |     | - esbuild |     | - Play-  |     | - GitHub  |     | - Uptime  |
+  | - Git &  |     | - Docker  |     |   wright |     |   Releases|     |   Robot   |
+  |   GitHub |     | - arduino-|     | - arduino|     |   (.bin)  |     | - Device  |
+  |          |     |   cli     |     |   compile|     |           |     |   Heartbeat
+  +----------+     +-----------+     +----------+     +-----------+     +-----------+
+        ^                                                                     |
+        +----------------------- Feedback & Perbaikan ------------------------+
+
+Penjelasan Detail Setiap Tahap:
+
+A. Tahap 1: CODE (Pengembangan Kode)
+   - Pengembang menulis kode Web Dashboard menggunakan Visual Studio Code dan
+     kode firmware ESP8266 menggunakan Arduino IDE.
+   - Seluruh kode sumber disimpan dalam satu repositori GitHub dengan strategi
+     branching sederhana: branch `main` untuk kode stabil (produksi) dan
+     branch `feature/*` untuk pengembangan fitur baru.
+   - Setiap perubahan dilakukan melalui Pull Request (PR) ke branch `main`
+     sehingga memicu pipeline CI secara otomatis.
+   - Tools: Visual Studio Code, Arduino IDE, Git, GitHub.
+
+B. Tahap 2: BUILD (Kompilasi & Pengemasan)
+   - Ketika ada push atau Pull Request ke GitHub, GitHub Actions otomatis
+     menjalankan workflow build di cloud runner (ubuntu-latest).
+   - Untuk Web Dashboard: Aset statis (HTML, CSS, JS) di-bundle dan diminifikasi
+     agar ukuran file lebih kecil dan waktu muat lebih cepat. Secara opsional,
+     aplikasi juga dapat dikemas ke dalam container image menggunakan Docker
+     (berbasis Nginx Alpine) agar lingkungan eksekusi selalu konsisten.
+   - Untuk Firmware IoT: Workflow menjalankan `arduino-cli` untuk mengunduh
+     board core ESP8266 dan library yang dibutuhkan (MFRC522, HX711, Servo),
+     lalu mengompilasi file `.ino` menjadi file binary firmware (`.bin`).
+   - Tools: GitHub Actions, Node.js / esbuild, Docker, arduino-cli.
+
+C. Tahap 3: TEST (Pengujian Otomatis)
+   - Sebelum kode diizinkan untuk di-deploy, GitHub Actions menjalankan
+     serangkaian pengujian otomatis:
+     1) Static Analysis & Linting: Memeriksa kerapian sintaks dan potensi bug
+        pada JavaScript/HTML/CSS (misalnya mencegah error XSS atau variabel
+        yang tidak terdefinisi).
+     2) Unit & UI Test: Menguji logika perhitungan klasifikasi KNN serta
+        memastikan halaman dashboard dan Mode Simulasi dapat berjalan tanpa
+        error JavaScript di browser headless.
+     3) Firmware Compile Check: Memastikan kode `.ino` bebas dari error
+        kompilasi dengan flag `--warnings all`.
+   - Jika ada pengujian yang gagal, pipeline berhenti dan mengirim notifikasi
+     ke pengembang sehingga bug tidak masuk ke produksi.
+   - Tools: GitHub Actions, ESLint, HTMLHint, Jest, Playwright, arduino-cli.
+
+D. Tahap 4: DEPLOY (Penerapan ke Produksi)
+   - Jika seluruh pengujian pada branch `main` berhasil (status hijau):
+     1) Web Dashboard otomatis di-deploy ke Firebase Hosting menggunakan
+        perintah CLI dalam GitHub Actions (atau sebagai container ke layanan
+        cloud jika menggunakan Docker).
+     2) File binary firmware (`.bin`) hasil build diunggah ke GitHub Releases
+        dengan tag versi tertentu (misalnya v1.0.1) agar mudah diunduh atau
+        diterapkan ke perangkat ESP8266 melalui mekanisme Over-The-Air (OTA).
+   - Tools: GitHub Actions, Firebase CLI (`firebase-tools`), GitHub Releases.
+
+E. Tahap 5: MONITOR (Pemantauan Sistem)
+   - Setelah aplikasi berjalan di produksi, performa dan ketersediaannya
+     dipantau secara berkala:
+     1) Pemantauan Infrastruktur & Kuota Cloud: Memantau penggunaan bandwidth
+        hosting, jumlah koneksi simultan, serta operasi baca/tulis pada
+        Firebase Realtime Database.
+     2) Pemantauan Ketersediaan (Uptime): Memastikan URL Web Dashboard selalu
+        dapat diakses (HTTP 200 OK) dan memberi peringatan jika terjadi downtime.
+     3) Pemantauan Perangkat IoT: Memanfaatkan mekanisme heartbeat pada node
+        `/device/status` yang dikirim ESP8266 secara berkala ke dashboard
+        untuk mendeteksi kondisi sensor (RFID, HX711) dan koneksi WiFi.
+   - Tools: Firebase Console, UptimeRobot, dan Panel Status Internal StockFlow.
+
+
+--------------------------------------------------------------------------------
+3. RINGKASAN TOOLS PER TAHAP
+--------------------------------------------------------------------------------
++-----------+------------------------------------------------------------------+
+| Tahap     | Tools yang Digunakan                                             |
++-----------+------------------------------------------------------------------+
+| Code      | Git, GitHub, Visual Studio Code, Arduino IDE                     |
+| Build     | GitHub Actions, Node.js (esbuild), Docker (Nginx), arduino-cli   |
+| Test      | ESLint, HTMLHint, Jest, Playwright, arduino-cli (--warnings all) |
+| Deploy    | GitHub Actions, Firebase CLI (Firebase Hosting), GitHub Releases |
+| Monitor   | Firebase Console, UptimeRobot, StockFlow Device Heartbeat        |
++-----------+------------------------------------------------------------------+
+
+
+--------------------------------------------------------------------------------
+4. PRAKTIK FINOPS UNTUK MENGHEMAT BIAYA CLOUD
+--------------------------------------------------------------------------------
+Praktik FinOps yang diterapkan pada proyek StockFlow adalah:
+"Optimalisasi Bandwidth dan Operasi Baca/Tulis Database (Data Transfer &
+Read/Write Optimization) melalui Pembatasan Query, Adaptive Polling, dan
+Pemanfaatan Mode Simulasi."
+
+Latar Belakang Masalah Biaya:
+Pada proyek IoT seperti StockFlow, biaya cloud terbesar berasal dari penggunaan
+Firebase Realtime Database (yang menghitung biaya berdasarkan jumlah data yang
+diunduh/bandwidth dan kapasitas penyimpanan) serta Firebase Hosting. Jika
+dashboard melakukan polling setiap 3 detik (`pollIntervalMs: 3000` pada
+config.js) dan mengunduh seluruh isi node `/logs` tanpa batas, konsumsi
+bandwidth akan membengkak seiring bertambahnya data transaksi.
+
+Langkah Implementasi FinOps pada StockFlow:
+1. Pembatasan Payload Query (Query Limiting):
+   Mengubah pengambilan data `/logs` agar hanya mengambil sejumlah data
+   terbaru yang dibutuhkan tampilan (misalnya `limitToLast=50`), bukan
+   mengunduh seluruh riwayat log dari awal waktu.
+2. Adaptive Polling dengan Page Visibility API:
+   Menghentikan atau memperlambat interval polling otomatis ke Firebase ketika
+   tab browser dashboard tidak sedang aktif dilihat oleh pengguna
+   (`document.hidden === true`), dan langsung melanjutkannya saat tab dibuka
+   kembali. Langkah ini memangkas request cloud yang tidak perlu hingga
+   puluhan persen.
+3. Pemanfaatan Mode Simulasi (`demoMode: true`) saat Development & CI Testing:
+   Seluruh proses pengujian UI di pipeline CI/CD maupun pengembangan tampilan
+   lokal diarahkan menggunakan Mode Simulasi (data lokal di browser) sehingga
+   tidak memakan kuota read/write atau bandwidth Firebase produksi sama sekali.
+4. Budget Alert & Cost Visibility:
+   Mengaktifkan peringatan anggaran (Budget Alerts) pada Google Cloud /
+   Firebase Console agar pengembang langsung mendapat notifikasi email ketika
+   penggunaan mendekati batas kuota gratis (Spark Plan) atau batas biaya
+   bulanan yang ditetapkan.
+
+Dampak FinOps:
+Dengan menerapkan praktik ini, penggunaan resource cloud tetap berada di dalam
+batas tier gratis (zero-cost untuk skala prototipe/kuliah) dan tetap efisien
+serta terprediksi apabila sistem ditingkatkan ke skala produksi.
+
+
+--------------------------------------------------------------------------------
+5. SUMBER REFERENSI
+--------------------------------------------------------------------------------
+1. GitHub Docs. "Understanding GitHub Actions."
+   https://docs.github.com/en/actions/learn-github-actions/understanding-github-actions
+2. Firebase Documentation. "Firebase Hosting & Realtime Database Pricing and
+   Optimize Database Performance."
+   https://firebase.google.com/docs/database/usage/optimize
+3. Arduino Documentation. "Arduino CLI - Continuous Integration & Compilation."
+   https://arduino.github.io/arduino-cli/
+4. FinOps Foundation. "FinOps Framework: Cloud Cost Optimization & Usage
+   Optimization Capabilities."
+   https://www.finops.org/framework/
+5. Docker Docs. "Overview of Docker & Nginx Containerization."
+   https://docs.docker.com/get-started/overview/
+================================================================================

@@ -73,6 +73,7 @@ const bool SERVO_MOVE_ON_SCAN = true;
 const unsigned long PUSH_INTERVAL         = 3000; // Heartbeat status + berat live ke web (mode normal)
 const unsigned long PUSH_INTERVAL_SCALE   = 700;  // Streaming cepat saat mode timbangan aktif
 const unsigned long CONTROL_POLL_INTERVAL = 1500; // Cek perintah motor dari Firebase
+const unsigned long KNN_SYNC_INTERVAL     = 15000; // Sinkronisasi dataset KNN dinamis dari Firebase
 const unsigned long READ_COOLDOWN         = 2000; // Jeda minimal antar pembacaan RFID
 const unsigned long ALIGN_MS              = 350;  // Waktu geser paket dari RFID ke tengah timbangan
 const unsigned long SETTLE_MS             = 400;  // Waktu timbangan stabil saat barang berhenti (redam getaran)
@@ -115,6 +116,7 @@ String lastUID     = "-";
 
 unsigned long lastPush        = 0;
 unsigned long lastControlPoll = 0;
+unsigned long lastKnnSync     = 0;
 unsigned long lastRead        = 0;
 int scanCounter               = 0;
 
@@ -131,8 +133,8 @@ struct KNNSample {
 };
 
 // Data latih acuan awal (dapat disesuaikan lewat kalibrasi)
-// Kelas 0: Ringan (~50 - 120g)   -> Jalur 1 (45°)
-// Kelas 1: Sedang (~180 - 320g)  -> Jalur 2 (135°)
+// Kelas 0: Ringan (~50 - 120g)   -> Jalur 1 (135°)
+// Kelas 1: Sedang (~180 - 320g)  -> Jalur 2 (90°)
 // Kelas 2: Anomali (< 20g / > 500g) -> Reject / Standby (90°)
 const KNNSample DEFAULT_KNN_DATA[] = {
   {65.0, 0}, {72.5, 0}, {75.0, 0}, {78.2, 0}, {85.0, 0}, {95.0, 0},
@@ -141,22 +143,59 @@ const KNNSample DEFAULT_KNN_DATA[] = {
 };
 const int DEFAULT_KNN_SIZE = sizeof(DEFAULT_KNN_DATA) / sizeof(DEFAULT_KNN_DATA[0]);
 
+const int MAX_KNN_SAMPLES = 48;
+KNNSample knnData[MAX_KNN_SAMPLES];
+int knnSize = 0;
+
+void resetKnnToDefault() {
+  int count = min(DEFAULT_KNN_SIZE, MAX_KNN_SAMPLES);
+  for (int i = 0; i < count; i++) {
+    knnData[i] = DEFAULT_KNN_DATA[i];
+  }
+  knnSize = count;
+}
+
+bool addKnnSample(float weight, int label) {
+  if (weight <= 0 || label < 0 || label > 2) return false;
+  if (knnSize >= MAX_KNN_SAMPLES) return false;
+  knnData[knnSize].weight = weight;
+  knnData[knnSize].label  = label;
+  knnSize++;
+  return true;
+}
+
+void printKnnDataset() {
+  Serial.println("\n>>> [KNN DATASET] Total sampel aktif: " + String(knnSize));
+  for (int i = 0; i < knnSize; i++) {
+    Serial.print("  [");
+    Serial.print(i);
+    Serial.print("] ");
+    Serial.print(knnData[i].weight, 1);
+    Serial.print(" g -> Kelas ");
+    Serial.println(knnData[i].label);
+  }
+}
+
 int predictKNN(float inputWeight, int k = 3) {
   if (inputWeight < 18.0 || inputWeight > 650.0) {
     return 2; // Otomatis anomali jika di luar rentang wajar
   }
+  if (knnSize <= 0) {
+    resetKnnToDefault();
+  }
 
-  float distances[DEFAULT_KNN_SIZE];
-  int indices[DEFAULT_KNN_SIZE];
+  int effK = min(k, knnSize);
+  float distances[MAX_KNN_SAMPLES];
+  int indices[MAX_KNN_SAMPLES];
 
-  for (int i = 0; i < DEFAULT_KNN_SIZE; i++) {
-    distances[i] = fabs(inputWeight - DEFAULT_KNN_DATA[i].weight);
+  for (int i = 0; i < knnSize; i++) {
+    distances[i] = fabs(inputWeight - knnData[i].weight);
     indices[i] = i;
   }
 
   // Cari K tetangga terdekat (sorting parsial sederhana)
-  for (int i = 0; i < k; i++) {
-    for (int j = i + 1; j < DEFAULT_KNN_SIZE; j++) {
+  for (int i = 0; i < effK; i++) {
+    for (int j = i + 1; j < knnSize; j++) {
       if (distances[j] < distances[i]) {
         float td = distances[i];
         distances[i] = distances[j];
@@ -171,8 +210,8 @@ int predictKNN(float inputWeight, int k = 3) {
 
   // Voting suara terbanyak dari K tetangga
   int votes[3] = {0, 0, 0};
-  for (int i = 0; i < k; i++) {
-    int lbl = DEFAULT_KNN_DATA[indices[i]].label;
+  for (int i = 0; i < effK; i++) {
+    int lbl = knnData[indices[i]].label;
     if (lbl >= 0 && lbl < 3) votes[lbl]++;
   }
 
@@ -371,6 +410,9 @@ void checkFirebaseControl() {
         Serial.println(scaleMode ? "AKTIF (Motor dikunci mati)" : "NONAKTIF (Mode Konveyor Normal)");
         if (scaleMode) {
           setMotor(false, 0); // Kunci mati motor saat mode timbangan
+        } else {
+          // Saat keluar dari mode timbangan/pendaftaran, langsung tarik dataset KNN terbaru
+          syncKnnDatasetFromFirebase();
         }
         sendDeviceStatus();
       }
@@ -415,6 +457,60 @@ void checkFirebaseControl() {
     return;
   }
   http.end();
+}
+
+// Tarik dataset KNN terbaru yang didaftarkan dari Dashboard Web (/knn_dataset.json)
+bool syncKnnDatasetFromFirebase() {
+  if (WiFi.status() != WL_CONNECTED) return false;
+
+  BearSSL::WiFiClientSecure client;
+  client.setInsecure();
+
+  HTTPClient http;
+  http.setTimeout(4000);
+
+  String url = String(FIREBASE_URL) + "/knn_dataset.json";
+  if (!http.begin(client, url)) return false;
+
+  int code = http.GET();
+  if (code < 200 || code >= 300) {
+    http.end();
+    return false;
+  }
+
+  String payload = http.getString();
+  http.end();
+
+  // Mulai dari 16 sampel acuan awal agar kelas dasar selalu terjaga
+  resetKnnToDefault();
+
+  if (payload == "null" || payload.length() < 5) {
+    return true;
+  }
+
+  int added = 0;
+  int pos = payload.indexOf('{', 1); // Lewati '{' terluar
+  while (pos != -1 && knnSize < MAX_KNN_SAMPLES) {
+    int endPos = payload.indexOf('}', pos);
+    if (endPos == -1) break;
+
+    String chunk = payload.substring(pos, endPos + 1);
+    int wIdx = chunk.indexOf("\"weight\":");
+    int jIdx = chunk.indexOf("\"jalur\":");
+
+    if (wIdx != -1 && jIdx != -1) {
+      float w = chunk.substring(wIdx + 9).toFloat();
+      int j   = chunk.substring(jIdx + 8).toInt();
+      if (addKnnSample(w, j)) {
+        added++;
+      }
+    }
+
+    pos = payload.indexOf('{', endPos + 1);
+  }
+
+  Serial.println(">>> [KNN SYNC] Sinkronisasi Firebase selesai. Sampel baru: " + String(added) + " | Total aktif: " + String(knnSize));
+  return true;
 }
 
 // =====================================
@@ -584,6 +680,34 @@ void handleSerial() {
       sendDeviceStatus();
       break;
 
+    case 'k':
+    case 'K': {
+      String arg = cmd.substring(1);
+      arg.trim();
+      if (arg == "?") {
+        printKnnDataset();
+      } else if (arg == "r" || arg == "R") {
+        resetKnnToDefault();
+        Serial.println(">>> [KNN] Dataset di-reset ke acuan awal (" + String(knnSize) + " sampel).");
+      } else if (arg == "s" || arg == "S") {
+        syncKnnDatasetFromFirebase();
+      } else {
+        int comma = arg.indexOf(',');
+        if (comma == -1) {
+          Serial.println(">>> [KNN] Format: k<gram>,<kelas 0/1/2> (contoh: k82.5,0) | k? (lihat) | ks (sync Firebase) | kr (reset)");
+          return;
+        }
+        float w = arg.substring(0, comma).toFloat();
+        int lbl = arg.substring(comma + 1).toInt();
+        if (addKnnSample(w, lbl)) {
+          Serial.println(">>> [KNN] Sampel baru ditambahkan: " + String(w, 1) + " g -> Kelas " + String(lbl) + " (Total: " + String(knnSize) + ")");
+        } else {
+          Serial.println(">>> [KNN] Gagal menambah sampel (cek bobot > 0, kelas 0-2, atau kapasitas penuh).");
+        }
+      }
+      break;
+    }
+
     default:
       Serial.println("---------------------------------------------");
       Serial.println("DAFTAR PERINTAH SERIAL MONITOR:");
@@ -598,6 +722,7 @@ void handleSerial() {
       Serial.println(" [t] Tare / Reset Timbangan ke 0.0 gram");
       Serial.println(" [c<gram>] Kalibrasi (contoh: c200)");
       Serial.println(" [s] Tampilkan Scale Factor saat ini");
+      Serial.println(" [k<gram>,<kelas>] Tambah sampel KNN (contoh: k82.5,0 | k? | ks | kr)");
       Serial.println("---------------------------------------------");
       break;
   }
@@ -692,12 +817,14 @@ void setup() {
   }
 
   // 5. Hubungkan ke WiFi dan kirim status awal ke Firebase
+  resetKnnToDefault();
   connectWiFi();
   updateSensors();
 
   if (WiFi.status() == WL_CONNECTED) {
-    // Sinkronkan status kontrol motor dari Firebase
+    // Sinkronkan status kontrol motor & dataset KNN dinamis dari Firebase
     checkFirebaseControl();
+    syncKnnDatasetFromFirebase();
     sendDeviceStatus();
   }
 
@@ -727,6 +854,12 @@ void loop() {
   if (millis() - lastControlPoll >= CONTROL_POLL_INTERVAL) {
     lastControlPoll = millis();
     checkFirebaseControl();
+  }
+
+  // C2. Sinkronkan dataset KNN dinamis dari Firebase secara berkala
+  if (millis() - lastKnnSync >= KNN_SYNC_INTERVAL) {
+    lastKnnSync = millis();
+    syncKnnDatasetFromFirebase();
   }
 
   // D. Kirim Heartbeat & Berat Live ke /device/status
