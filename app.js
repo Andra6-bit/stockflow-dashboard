@@ -49,7 +49,9 @@
     soundOn: true,
     selectedPreset: { prod: "Kopi Arabika Gayo", std: 250 },
     newestKey: null,
-    audioCtx: null
+    audioCtx: null,
+    lastLogsSig: "",
+    inFlightLoad: false
   };
 
   const safe = v => String(v ?? "-").replace(/[&<>"']/g, c => ({
@@ -286,8 +288,12 @@
     if ($("logCount")) $("logCount").textContent = state.logs.length + " RECORD";
 
     syncFilterUI();
-    renderRows();
-    renderChart();
+    const logsSig = `${state.logs.length}:${state.logs[0]?._id || ""}:${state.newestKey || ""}:${state.filterStatus}:${state.sortBy}:${state.sortDir}`;
+    if (logsSig !== state.lastLogsSig) {
+      state.lastLogsSig = logsSig;
+      renderRows();
+      renderChart();
+    }
     renderDevice();
   }
 
@@ -613,14 +619,23 @@
   }
 
   /* ---------- Firebase Fetch & Write ---------- */
-  function dbUrl(path) {
+  function dbUrl(path, queryParams = null) {
     if (!cfg.databaseURL) throw new Error("databaseURL belum diisi di config.js");
     const base = cfg.databaseURL.replace(/\/$/, "") + "/" + path.replace(/^\//, "") + ".json";
-    return base + (cfg.authToken ? "?auth=" + encodeURIComponent(cfg.authToken) : "");
+    const params = [];
+    if (cfg.authToken) params.push("auth=" + encodeURIComponent(cfg.authToken));
+    if (queryParams && typeof queryParams === "object") {
+      Object.entries(queryParams).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") {
+          params.push(encodeURIComponent(k) + "=" + encodeURIComponent(String(v)));
+        }
+      });
+    }
+    return params.length ? `${base}?${params.join("&")}` : base;
   }
 
-  async function getFirebase(path) {
-    const res = await fetch(dbUrl(path), { cache: "no-store" });
+  async function getFirebase(path, queryParams = null) {
+    const res = await fetch(dbUrl(path, queryParams), { cache: "no-store" });
     if (!res.ok) throw new Error(`Firebase HTTP ${res.status}`);
     return res.json();
   }
@@ -763,14 +778,22 @@
   async function load() {
     if (state.mode === "demo") {
       state.logs = normalize(state.demoLogs);
+      state.lastLogsSig = "";
       setConnection(true, "DEMO MODE", "Playground simulasi aktif");
       syncModeButtons();
       render();
       return;
     }
 
+    if (state.inFlightLoad) return;
+    state.inFlightLoad = true;
+
     try {
-      const [raw, stat] = await Promise.all([getFirebase("logs"), getFirebase("device/status")]);
+      const logLimit = Math.max(10, Number(cfg.logLimit) || 50);
+      const [raw, stat] = await Promise.all([
+        getFirebase("logs", { orderBy: '"$key"', limitToLast: logLimit }),
+        getFirebase("device/status")
+      ]);
       state.logs = normalize(raw);
       state.device = stat || null;
       setConnection(true, "CONNECTED", "Sinkronisasi Firebase berhasil");
@@ -789,13 +812,17 @@
         $("bannerDesc").textContent = "Gunakan Mode Simulasi untuk tetap menguji visualisasi dan fitur pemantauan.";
       }
       render();
+    } finally {
+      state.inFlightLoad = false;
     }
   }
 
   function startPolling() {
     clearInterval(state.pollTimer);
     if (state.mode === "live" && cfg.databaseURL && !cfg.databaseURL.includes("NAMA-PROJECT")) {
-      state.pollTimer = setInterval(load, Math.max(3000, Number(cfg.pollIntervalMs) || 5000));
+      state.pollTimer = setInterval(() => {
+        if (!document.hidden) load();
+      }, Math.max(3000, Number(cfg.pollIntervalMs) || 5000));
     }
   }
 
@@ -1720,4 +1747,10 @@
   syncModeButtons();
   load();
   startPolling();
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.mode === "live") {
+      load();
+    }
+  });
 })();

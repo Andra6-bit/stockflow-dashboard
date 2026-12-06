@@ -4,14 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#E6DDD3">
+  <meta name="description" content="Masuk ke sistem pemantauan konveyor pintar StockFlow berbasis NodeMCU ESP8266, RFID RC522, Load Cell HX711, dan Edge AI KNN.">
   <title>Masuk · StockFlow IoT Kendali Konveyor</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" href="favicon.svg">
   <link rel="apple-touch-icon" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=1.4">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"></noscript>
+  <style>
+    *{box-sizing:border-box}:root{--bg:#E6DDD3;--surface:#E6DDD3;--surface-highlight:#F7F1EA;--surface-shadow:#CFC4B8;--bento-shadow:-7px -7px 16px #F7F1EA,7px 7px 16px #CFC4B8;--btn-cta-shadow:-5px -5px 12px #F7F1EA,5px 5px 12px #CFC4B8;--btn-cta-hover:-7px -7px 16px #F7F1EA,7px 7px 16px #CFC4B8;--btn-active:inset 3px 3px 6px #CFC4B8,inset -3px -3px 6px #F7F1EA;--nm-inset:inset 4px 4px 10px #CFC4B8,inset -4px -4px 10px #F7F1EA;--nm-inset-sm:inset 2px 2px 6px #CFC4B8,inset -2px -2px 6px #F7F1EA;--subtle-border:1px solid rgba(255,255,255,.35);--ink-heading:#2E231C;--ink-body:#635347;--ink-muted:#6C5C50;--accent-cta:#9E5834;--accent-cta-hover:#884928;--accent-cta-text:#F7F1EA;--accent-status:#4D6B53;--accent-alert:#A84338;--radius-bento:24px;--radius-elem:14px;--radius-pill:99px}[data-theme=dark]{--bg:#2C241E;--surface:#2C241E;--surface-highlight:#382E26;--surface-shadow:#201A16;--bento-shadow:-7px -7px 16px #382E26,7px 7px 16px #201A16;--btn-cta-shadow:-5px -5px 12px #382E26,5px 5px 12px #201A16;--btn-cta-hover:-7px -7px 16px #382E26,7px 7px 16px #201A16;--btn-active:inset 3px 3px 6px #201A16,inset -3px -3px 6px #382E26;--nm-inset:inset 4px 4px 10px #201A16,inset -4px -4px 10px #382E26;--nm-inset-sm:inset 2px 2px 6px #201A16,inset -2px -2px 6px #382E26;--subtle-border:1px solid rgba(255,255,255,.08);--ink-heading:#F5EFE6;--ink-body:#C4B4A5;--ink-muted:#A89789;--accent-cta:#D97736;--accent-cta-hover:#C56728;--accent-cta-text:#201A16;--accent-status:#648B6B;--accent-alert:#C7564B}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink-body);font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.6;transition:background .25s,color .25s;-webkit-font-smoothing:antialiased}h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.02em;color:var(--ink-heading);margin-top:0}.tabular{font-variant-numeric:tabular-nums}.brand-wrap{display:flex;align-items:center;gap:14px}.brand-icon-box{width:48px;height:48px;border-radius:var(--radius-elem);box-shadow:var(--btn-cta-shadow);border:var(--subtle-border);display:grid;place-items:center;background:var(--surface);flex:none;cursor:pointer;transition:transform .2s,box-shadow .2s}.brand-icon-box:hover{transform:translateY(-2px);box-shadow:var(--btn-cta-hover)}.brand-icon-box:active{transform:translateY(1px);box-shadow:var(--btn-active)}.brand-logo-img{width:36px;height:36px;display:block}.brand-meta h1{font-size:24px;margin:0;line-height:1.1;letter-spacing:-.02em}.brand-meta small{font-size:12px;font-weight:600;color:var(--ink-muted);letter-spacing:.02em}.btn-util{border:var(--subtle-border);background:var(--surface);box-shadow:var(--btn-cta-shadow);color:var(--ink-heading);border-radius:var(--radius-elem);padding:10px 16px;font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:.2s;user-select:none}.btn-util:hover{box-shadow:var(--btn-cta-hover);transform:translateY(-1px)}.btn-util:active{box-shadow:var(--btn-active);transform:translateY(1px)}.btn-cta{border:var(--subtle-border);border-radius:var(--radius-elem);padding:12px 20px;font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:var(--btn-cta-shadow);transition:.2s;user-select:none}.btn-cta:hover{box-shadow:var(--btn-cta-hover);transform:translateY(-2px)}.btn-cta:active{box-shadow:var(--btn-active);transform:translateY(1px)}.btn-cta-primary{background:var(--accent-cta);color:var(--accent-cta-text)}.btn-cta-neutral{background:var(--surface);color:var(--ink-heading)}.toast-bento{position:fixed;bottom:28px;right:28px;background:var(--surface);color:var(--ink-heading);box-shadow:var(--bento-shadow);border:var(--subtle-border);padding:14px 22px;border-radius:var(--radius-pill);font-size:14px;font-weight:600;opacity:0;transform:translateY(12px);transition:.25s;pointer-events:none;z-index:120}.toast-bento.show{opacity:1;transform:translateY(0)}.login-page-wrap{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:32px 20px}.login-bento-container{width:100%;max-width:960px;margin:0 auto}.login-topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;width:100%}.login-bento-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:24px;align-items:stretch}.auth-card{background:var(--surface);border-radius:var(--radius-bento);box-shadow:var(--bento-shadow);border:var(--subtle-border);padding:32px;display:flex;flex-direction:column;justify-content:space-between}.auth-card-head{margin-bottom:24px}.auth-card-head h2{font-size:24px;margin:0 0 6px;color:var(--ink-heading)}.auth-card-head p{font-size:13.5px;color:var(--ink-muted);margin:0;line-height:1.5}.auth-form{display:flex;flex-direction:column;gap:18px}.form-field{display:flex;flex-direction:column;gap:6px}.form-label{font-size:13px;font-weight:600;color:var(--ink-heading);letter-spacing:.01em}.bento-input-well{display:flex;align-items:center;background:var(--surface);box-shadow:var(--nm-inset);border-radius:var(--radius-elem);padding:0 14px;border:1px solid transparent;transition:border-color .2s,box-shadow .2s}.bento-input-well:focus-within{border-color:rgba(158,88,52,.4)}[data-theme=dark] .bento-input-well:focus-within{border-color:rgba(217,119,54,.4)}.bento-input{border:0;background:0 0;width:100%;padding:12px 0;font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:14.5px;color:var(--ink-heading);outline:0}.bento-input::placeholder{color:var(--ink-muted);opacity:.7}.btn-icon-subtle{border:0;background:0 0;color:var(--ink-muted);font-size:12px;font-weight:600;padding:6px 8px;border-radius:8px;cursor:pointer;transition:color .2s;flex:none}.btn-icon-subtle:hover{color:var(--ink-heading)}.form-options-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink-body)}.bento-checkbox-wrap{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font-size:13px;color:var(--ink-body)}.bento-checkbox-wrap input[type=checkbox]{appearance:none;width:18px;height:18px;border-radius:6px;background:var(--surface);box-shadow:var(--nm-inset-sm);border:var(--subtle-border);cursor:pointer;display:grid;place-content:center;transition:background .2s,box-shadow .2s;margin:0}.bento-checkbox-wrap input[type=checkbox]:checked{background:var(--accent-cta);box-shadow:var(--btn-cta-shadow)}.bento-checkbox-wrap input[type=checkbox]:checked::after{content:"";width:8px;height:5px;border-left:2px solid var(--accent-cta-text);border-bottom:2px solid var(--accent-cta-text);transform:rotate(-45deg) translate(1px,-1px)}.auth-alert-inset{background:var(--surface);box-shadow:var(--nm-inset-sm);border-radius:var(--radius-elem);padding:10px 14px;font-size:13px;color:var(--accent-alert);font-weight:500;display:flex;align-items:center;gap:10px;line-height:1.4;border-left:4px solid var(--accent-alert)}.auth-alert-inset[hidden]{display:none!important}.role-info-card{display:flex;flex-direction:column;gap:16px}.role-info-inset{background:var(--surface);box-shadow:var(--nm-inset-sm);border-radius:var(--radius-elem);padding:16px;display:flex;flex-direction:column;gap:6px}.role-header-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}.role-badge-tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 8px;border-radius:var(--radius-pill)}.role-badge-tag.admin{background:var(--accent-cta);color:var(--accent-cta-text)}.role-badge-tag.operator{background:var(--accent-status);color:#f7f1ea}.role-info-inset h3,.role-info-inset h4{font-size:14px;margin:0;font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-weight:700;color:var(--ink-heading)}.role-info-inset p{font-size:12.5px;color:var(--ink-muted);margin:0;line-height:1.5}.role-checklist{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-direction:column;gap:4px}.role-checklist li{font-size:12px;color:var(--ink-body);display:flex;align-items:center;gap:6px}.role-checklist li::before{content:"•";color:var(--accent-cta);font-weight:700}@media (max-width:820px){.login-bento-grid{grid-template-columns:1fr}.login-page-wrap{padding:20px 14px}.auth-card{padding:24px 20px}}
+  </style>
+  <link rel="prefetch" href="style.min.css?v=2.0" as="style">
+  <link rel="prefetch" href="app.min.js?v=2.0" as="script">
+  <script>document.documentElement.setAttribute("data-theme",localStorage.getItem("stockflow-theme")||"light");</script>
 </head>
 <body>
   <div class="login-page-wrap">
@@ -21,7 +28,7 @@
       <header class="login-topbar">
         <div class="brand-wrap">
           <div class="brand-icon-box" title="StockFlow IoT Platform">
-            <img src="favicon.svg" alt="StockFlow Logo" class="brand-logo-img">
+            <img src="favicon.svg" alt="StockFlow Logo" class="brand-logo-img" width="36" height="36">
           </div>
           <div class="brand-meta">
             <h1>StockFlow</h1>
@@ -86,7 +93,7 @@
                     required 
                     autocomplete="current-password"
                   >
-                  <button type="button" class="btn-icon-subtle" id="togglePwBtn" aria-label="Tampilkan kata sandi">
+                  <button type="button" class="btn-icon-subtle" id="togglePwBtn" aria-label="Lihat kata sandi">
                     Lihat
                   </button>
                 </div>
@@ -121,7 +128,7 @@
             <!-- Inset Peran Administrator -->
             <div class="role-info-inset">
               <div class="role-header-row">
-                <h4>Administrator</h4>
+                <h3>Administrator</h3>
                 <span class="role-badge-tag admin">Hak Penuh</span>
               </div>
               <p>Otoritas penuh: kendali motor, kalibrasi timbangan, manajemen pengguna, dan konfigurasi sistem.</p>
@@ -136,7 +143,7 @@
             <!-- Inset Peran Operator -->
             <div class="role-info-inset">
               <div class="role-header-row">
-                <h4>Operator Konveyor</h4>
+                <h3>Operator Konveyor</h3>
                 <span class="role-badge-tag operator">Kendali &amp; Catat</span>
               </div>
               <p>Otoritas operasional: menyalakan &amp; mematikan motor konveyor serta mencatat inventaris.</p>
@@ -151,7 +158,7 @@
             <!-- Inset Mode Tamu -->
             <div class="role-info-inset">
               <div class="role-header-row">
-                <h4>Tamu / Publik</h4>
+                <h3>Tamu / Publik</h3>
                 <span class="role-badge-tag" style="background:var(--surface-shadow); color:var(--ink-heading);">Read Only</span>
               </div>
               <p>Hak pantau bebas: hanya dapat melihat data tanpa wewenang mengubah pengaturan alat.</p>
@@ -183,9 +190,9 @@
   <div class="toast-bento" id="toast"></div>
 
   <!-- Skrip Autentikasi & Logika Halaman -->
-  <script src="auth.js?v=1.4"></script>
+  <script src="auth.min.js?v=2.0" defer></script>
   <script>
-    (() => {
+    document.addEventListener("DOMContentLoaded", () => {
       const $ = id => document.getElementById(id);
 
       // Inisialisasi tema
@@ -261,7 +268,7 @@
         const isPw = pwInput.type === "password";
         pwInput.type = isPw ? "text" : "password";
         togglePwBtn.textContent = isPw ? "Tutup" : "Lihat";
-        togglePwBtn.setAttribute("aria-label", isPw ? "Sembunyikan kata sandi" : "Tampilkan kata sandi");
+        togglePwBtn.setAttribute("aria-label", isPw ? "Tutup kata sandi" : "Lihat kata sandi");
       });
 
       // Alert helper
@@ -316,7 +323,7 @@
           window.location.replace(target);
         }, 600);
       });
-    })();
+    });
   </script>
 </body>
 </html>
